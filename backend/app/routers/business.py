@@ -53,6 +53,15 @@ def change_hold_final():
     return svc.check_hold_final()
 
 
+@router.get("/diversion-permit/{change_ref}")
+def diversion_permit(change_ref: str):
+    """代签申请 → 导流组执行许可：核对可验证的正式签收、办理阶段与代签归属"""
+    svc = SERVICES.get("proxysign")
+    if not svc:
+        raise HTTPException(500, "proxysign 服务未就绪")
+    return svc.diversion_permit(change_ref)
+
+
 @router.get("/electric-booth-limits")
 def electric_booth_limits():
     """电力配置 → 展位用电限制汇总"""

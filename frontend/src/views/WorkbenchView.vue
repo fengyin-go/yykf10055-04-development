@@ -86,6 +86,22 @@
       </form>
     </div>
 
+    <div v-if="actionDialog" class="modal-backdrop" data-testid="action-modal">
+      <form class="modal" @submit.prevent="submitAction">
+        <h3>{{ actionDialog.action }}（{{ meta.entity }} #{{ actionDialog.row.id }}）</h3>
+        <label v-for="field in actionInputFields" :key="field" class="create-field">
+          <span>{{ field }}</span>
+          <input v-model="actionValues[field]" :data-testid="`action-input-${field}`" :placeholder="`留空则按凭据默认`" />
+        </label>
+        <div class="page-actions">
+          <button class="btn" type="button" @click="actionDialog = null">取消</button>
+          <button class="btn primary" data-testid="submit-action" type="submit" :disabled="acting">
+            {{ acting ? '提交中…' : '确认执行' }}
+          </button>
+        </div>
+      </form>
+    </div>
+
     <footer class="page-foot">
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
       <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
@@ -181,8 +197,40 @@ async function submitCreate() {
 
 async function runAction(action: string, row: EntryRow) {
   errorMessage.value = ''
+  const inputs = meta.actionInputs?.[action]
+  if (inputs && inputs.length) {
+    actionValues.value = Object.fromEntries(inputs.map((field) => [field, '']))
+    if (inputs.includes('实际签收人') && row['替班人']) {
+      actionValues.value['实际签收人'] = String(row['替班人'])
+    }
+    actionDialog.value = { action, row }
+    return
+  }
+  await executeAction(action, row, {})
+}
+
+const actionDialog = ref<{ action: string; row: EntryRow } | null>(null)
+const actionValues = ref<Record<string, string>>({})
+const acting = ref(false)
+const actionInputFields = computed(() =>
+  actionDialog.value ? (meta.actionInputs?.[actionDialog.value.action] ?? []) : [],
+)
+
+async function submitAction() {
+  if (!actionDialog.value) return
+  acting.value = true
   try {
-    const result = await applyAction(meta.key, Number(row.id), action)
+    await executeAction(actionDialog.value.action, actionDialog.value.row, actionValues.value)
+    actionDialog.value = null
+  } finally {
+    acting.value = false
+  }
+}
+
+async function executeAction(action: string, row: EntryRow, values: Record<string, string>) {
+  errorMessage.value = ''
+  try {
+    const result = await applyAction(meta.key, Number(row.id), action, values)
     if (!result.ok) throw new Error(result.message)
     await reload()
   } catch (error) {
@@ -224,6 +272,11 @@ async function fetchCrossData(endpoint: string) {
     let url = `/api/business/${endpoint}`
     if (endpoint === 'booth-materials' || endpoint === 'transport-zones' || endpoint === 'contractor-inspections') {
       url = `${url}/${id}`
+    }
+    if (endpoint === 'diversion-permit') {
+      const first = rows.value.length > 0 ? rows.value[0] : null
+      const ref = String(first?.['变更编号'] ?? first?.['登记编号'] ?? '')
+      url = `${url}/${encodeURIComponent(ref)}`
     }
     const response = await request(url)
     if (!response.ok) throw new Error('跨模块数据加载失败')

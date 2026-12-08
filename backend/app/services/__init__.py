@@ -12,6 +12,8 @@ from app.services.electric import ElectricService
 from app.services.network import NetworkService
 from app.services.signage import SignageService
 from app.services.security import SecurityService
+from app.services.secauth import SecAuthService
+from app.services.proxysign import ProxySignService
 from app.services.clean import CleanService
 from app.services.movein import MoveinService
 from app.services.moveout import MoveoutService
@@ -34,6 +36,8 @@ SERVICES: dict[str, BaseModuleService] = {
     "network": NetworkService(),
     "signage": SignageService(),
     "security": SecurityService(),
+    "secauth": SecAuthService(),
+    "proxysign": ProxySignService(),
     "clean": CleanService(),
     "movein": MoveinService(),
     "moveout": MoveoutService(),
